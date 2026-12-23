@@ -40,6 +40,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from photobook import db  # noqa: E402  (after sys.path insert)
+from photobook.bookmodel import geometry_meta  # noqa: E402
 
 ORIGINALS = ROOT / "demo" / "_work" / "originals"
 MANIFEST = ROOT / "manifest.db"
@@ -97,7 +98,7 @@ def _datetime(i: int) -> str:
 # Cells are [x, y, w, h] in inches on a 12in page (0.12in margin, 0.24in gutter).
 # The editor and exporter both position cells straight from these rectangles.
 TEMPLATES = {
-    "chapter_full": {"title": True, "cells": [[0.12, 0.95, 11.76, 10.93]]},
+    "chapter_full": {"title": True, "cells": [[0.12, 1.37, 11.76, 10.51]]},
     "full": {"cells": [[0.12, 0.12, 11.76, 11.76]]},
     "duo_v": {"cells": [[0.12, 0.12, 11.76, 5.76], [0.12, 6.12, 11.76, 5.76]]},
     "duo_h": {"cells": [[0.12, 0.12, 5.76, 11.76], [6.12, 0.12, 5.76, 11.76]]},
@@ -413,8 +414,7 @@ def main() -> None:
             "bleed_in": 0.125,
             "page_in": 12.0,
             "print_ready": True,
-            "geometry": {"page_in": 12.0, "margin_in": 0.12,
-                         "gutter_in": 0.05, "title_in": 0.65},
+            "geometry": geometry_meta(),
             "cover": {
                 "title": "A Family Album",
                 "dates": "2016 – 2023",

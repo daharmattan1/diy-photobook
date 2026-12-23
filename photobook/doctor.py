@@ -108,8 +108,7 @@ def check_exiftool() -> CheckResult:
     if not exe:
         return _red(
             "exiftool available",
-            "exiftool not found on PATH or known install dirs — install standalone "
-            "exiftool(.exe), or set PHOTOBOOK_EXIFTOOL to its path",
+            f"not found on PATH or known install dirs. {paths.EXIFTOOL_HELP}",
         )
     try:
         out = subprocess.run(

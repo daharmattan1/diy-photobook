@@ -26,6 +26,10 @@ dependencies = [
 [project.scripts]
 photobook = "photobook.cli:cli"
 
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
 [tool.setuptools]
 packages = ["photobook"]
 

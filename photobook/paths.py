@@ -77,6 +77,14 @@ DATE_AUDIT_LOG: Path = LOGS_DIR / "date_audit.txt"
 EXPORT_VERIFY_LOG: Path = LOGS_DIR / "export_verify.txt"
 
 
+EXIFTOOL_HELP = (
+    "exiftool is a separate program, not a pip package. Install it "
+    "(Windows: winget install OliverBetz.ExifTool | macOS: brew install exiftool | "
+    "Debian/Ubuntu: apt install libimage-exiftool-perl | https://exiftool.org), "
+    "open a new terminal, or set PHOTOBOOK_EXIFTOOL to its path."
+)
+
+
 def resolve_exiftool() -> Optional[str]:
     """Locate the exiftool executable robustly.
 

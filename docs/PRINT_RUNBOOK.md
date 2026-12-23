@@ -83,8 +83,9 @@ stock.** Paper caliper varies dramatically by stock (a premium/thick paper can b
 `pages × constant` is never trustworthy. The per-page estimate is only useful as a rough sanity bound —
 if the calculator and your gut differ by 2×, trust the calculator and re-check the paper.
 
-The reference exporter hard-codes **0.75 in** for this specific 154-page premium build. Change the page
-count or paper and that constant is stale — re-run the calculator and edit it.
+The reference exporter **defaults to 0.75 in**, the width for this specific 154-page premium build. For any
+other page count or paper that default is wrong. Set your own number in `book.json` as
+`meta.cover.spine_in`; the export warns you when you haven't.
 
 ---
 
@@ -130,7 +131,7 @@ Upload the interior and the cover as **two separate PDFs**:
 | File | What | Constraint |
 |---|---|---|
 | `cover.pdf` | the wraparound dust jacket | must stay under the shop's cover cap (~**90 MB**) |
-| `book.pdf` | the interior pages | separate file, larger cap (multi-GB) |
+| `book.pdf` | the interior pages | separate file; Blurb's site says 2 GB maximum (checked 2026-12-22) |
 
 **The cover cap is the reason to use JPEG, not lossless, for the cover.** A lossless (FlateDecode) cover
 at 33 × 12.25 in / 300 DPI can blow past 90 MB. Encode the cover as high-quality JPEG (e.g. quality 96,
@@ -150,8 +151,10 @@ leaf — the exporter brackets the content with **one blank leaf at the front an
 designed pages (e.g. 152)  +  2 blank leaves (front + back)  =  ordered page count (154)
 ```
 
-That ordered count is what you enter on the order form, and it must respect the shop's min/max (Blurb
-Large-Square: 24–480).
+That ordered count is what you enter on the order form, and it must be even and respect the shop's min/max.
+Blurb's calculator (checked 2026-12-22) lists these maximums by paper: 440 pages on standard, 240 on Premium
+and ProLine, 110 on layflat. It starts at 20 pages; confirm the minimum for your product there. The exporter
+does not check any of these.
 
 **Asymmetric TrimBox by parity.** Because the binding edge alternates sides, each interior page carries a
 *different* TrimBox depending on whether it's a recto or a verso. This is the piece most homemade
@@ -171,11 +174,22 @@ there.
 
 ---
 
-## 6. Color: sRGB, Never CMYK
+## 6. Color and PDF Format: This Tool Writes RGB PDF 1.4
 
-- Export everything as **sRGB**. Do **not** convert to CMYK.
-- Blurb (and most consumer PDF-to-Book shops) print from sRGB and handle the CMYK conversion on-press. If
-  you convert to CMYK yourself, you double-convert and shift saturated tones (blues, greens, skin).
+**What Blurb asks for** ([PDF to Book FAQ](https://www.blurb.com/pdf-to-book), checked 2026-12-22): a
+**PDF/X-3:2002** file, **CMYK** color, images at 300 DPI or higher, all fonts embedded, an even number of
+pages, 2 GB maximum, and the cover as a separate single-page PDF. It adds that files that don't meet these
+specs "may fail to upload or print incorrectly."
+
+**What this tool writes:** plain **PDF 1.4** with **RGB** (sRGB) page images. It is **not** PDF/X-3, it is
+**not** CMYK, and it embeds no output profile. Text is part of the page image, so there are no fonts to embed.
+
+That is a mismatch with Blurb's published spec. Check that your upload passes the shop's preflight, and judge
+color on the physical proof before ordering finals. If the shop insists on the published format, convert the
+finished PDFs with a prepress tool, using the shop's ICC profile. Other shops differ:
+[Lulu](https://help.lulu.com/en/support/solutions/articles/64000255590) asks for sRGB.
+
+- Don't convert your photos to CMYK before importing them: the exporter turns every page into RGB anyway.
 - If your source photos carry a wide-gamut profile (e.g. Display-P3 from a phone), convert them to sRGB
   *through their embedded ICC profile* — don't just reinterpret the numbers as sRGB, or saturated colors
   shift. The reference exporter honors each image's embedded profile and converts to sRGB.

@@ -42,6 +42,7 @@ from .bookmodel import (
     PAGE_IN,
     cell_asset,
     contained_print_size,
+    blank_book,
     derive_print_ready,
     effective_dpi,
     geometry_meta,
@@ -86,10 +87,14 @@ class ServerState:
         self.thumb_cache_dir = Path(thumb_cache_dir)
         self.thumb_cache_dir.mkdir(parents=True, exist_ok=True)
         self.lock = threading.Lock()
+        if not self.book_path.exists():
+            print(f"[photobook] no {self.book_path.name} yet: starting a blank book.")
+            self._atomic_write(blank_book())
         # Migrate the on-disk book to v2 (`.bak`-guarded) and hold it in memory.
         self.book = migrate_book_file(self.book_path)
         self.revision = _rev_int(self.book)
         # The manifest is read-only; load the full accepted set once.
+        db.init_db(self.db_path)
         self.photos = self._load_photos()
         self.photo_by_id = {p["asset_id"]: p for p in self.photos}
         self.derivative_by_id = {p["asset_id"]: p.get("derivative_path") for p in self.photos}

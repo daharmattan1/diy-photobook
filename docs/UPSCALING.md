@@ -105,6 +105,8 @@ for every cell below the DPI floor it:
 3. Upscales via **Lanczos** to the pixel count the cell needs for target DPI.
 4. **Caps the long side** (to avoid multi-hundred-MB files) and writes the result
    back over the file the exporter reads.
+5. **Records the new size in the manifest**, so the export's DPI check sees it. Restart
+   the editor if it is open; it reads photo sizes once, at startup.
 
 Because it never touches the GPU, it cannot produce the black-frame corruption
 the ESRGAN path can.
@@ -129,7 +131,8 @@ license, so you must download it yourself if you want the GPU path.
    root, so `scripts/upscale_batch.py` can find `realesrgan-ncnn-vulkan(.exe)`.
 3. `scripts/upscale_batch.py` drives it from a worklist you build at
    `samples/upscale_worklist.json` — a JSON map of the photos to upscale,
-   `{"<asset_id>": {"src": "<path-to-source-image>"}, ...}` (use the low-DPI
+   `{"<asset_id>": {"src": "<path-to-source-image>", "factor": 2.0}, ...}`, where
+   `factor` is how much bigger the photo needs to be (use the low-DPI
    placements listed in `export_book/resolution_report.json` to pick them). It
    upscales with the `realesrgan-x4plus` model and downsizes to the factor each
    photo actually needs.

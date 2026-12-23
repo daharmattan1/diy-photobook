@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -30,6 +31,7 @@ from typing import Optional
 from PIL import Image, ImageOps
 
 from . import db, paths
+from .bookmodel import cell_asset
 
 # --- Format knowledge -------------------------------------------------------
 
@@ -247,6 +249,38 @@ class IngestStats:
 
 def _shard_dir(base: Path, asset_id: str) -> Path:
     return base / asset_id[:2]
+
+
+def clear_demo(book_path: Optional[Path] = None, db_path: Optional[Path] = None) -> bool:
+    """Take the synthetic demo out of the way before real photos arrive.
+
+    scripts/make_demo.py writes to the same manifest.db and book.json a real book
+    uses, so without this its 40 photos end up in the user's tray and book. Drops
+    the demo rows and moves the demo book to demo/_work/ (rerun make_demo.py to get
+    it back). If the book already mixes in other photos it is the user's own work,
+    so nothing is touched. Returns True if a demo was cleared.
+    """
+    book_path = book_path or paths.REPO_ROOT / "book.json"
+    demo_dir = paths.REPO_ROOT / "demo" / "_work"
+    with db.session(db_path) as conn:
+        demo_ids = {
+            r["asset_id"] for r in conn.execute("SELECT asset_id, orig_path FROM assets WHERE src='demo'")
+            if r["orig_path"] and demo_dir in Path(r["orig_path"]).parents
+        }
+        if not demo_ids:
+            return False
+        if book_path.is_file():
+            book = json.loads(book_path.read_text(encoding="utf-8"))
+            placed = {
+                cell_asset(cell) for spread in book.get("spreads", [])
+                for side in ("left", "right") for cell in spread.get(side, {}).get("cells", [])
+            } - {None}
+            if placed - demo_ids:
+                return False
+            if placed:
+                os.replace(book_path, demo_dir / "book.json")
+        conn.executemany("DELETE FROM assets WHERE asset_id=?", [(a,) for a in demo_ids])
+    return True
 
 
 def ingest_dir(

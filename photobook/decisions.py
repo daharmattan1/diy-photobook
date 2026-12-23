@@ -15,11 +15,10 @@ Semantics:
   - "reject" -> review_status='reject'
 Optional per-hero captions may ride along in a companion "captions" map.
 
-The import is idempotent (re-importing the same file yields no net change) and,
-by default, REJECTS the whole import (non-zero exit) if the resulting accepted
-count falls outside [min_accept, max_accept] — a guardrail so the book stays in
-the 150–250 range. `--no-bound` disables the check (used for testing on small
-sets).
+The import is idempotent (re-importing the same file yields no net change). Any
+number of accepted photos is fine. Pass `--min-accept` / `--max-accept` to have
+the whole import rejected (non-zero exit) when the accepted total falls outside
+a range you chose.
 """
 
 from __future__ import annotations
@@ -59,8 +58,8 @@ def _load_one(path: Path) -> tuple[dict[str, str], dict[str, str]]:
 def import_decisions(
     import_path: Path,
     db_path: Optional[Path] = None,
-    min_accept: int = 150,
-    max_accept: int = 250,
+    min_accept: Optional[int] = None,
+    max_accept: Optional[int] = None,
     enforce_bound: bool = True,
 ) -> dict:
     files = list(_iter_decision_files(import_path))
@@ -111,15 +110,17 @@ def import_decisions(
             "SELECT count(*) n FROM assets WHERE is_hero=1"
         ).fetchone()["n"]
 
-        if enforce_bound and not (min_accept <= accept_count <= max_accept):
+        too_few = min_accept is not None and accept_count < min_accept
+        too_many = max_accept is not None and accept_count > max_accept
+        if enforce_bound and (too_few or too_many):
             # Roll back by raising AFTER the session context — but we already
             # wrote. Undo by raising and letting caller decide; simplest robust
             # approach: raise here; the session commits on exit, so instead we
             # explicitly rollback before raising.
             conn.rollback()
             raise BoundError(
-                f"accepted count {accept_count} outside [{min_accept},{max_accept}] "
-                f"— import rejected (use --no-bound to override on small/test sets)"
+                f"accepted count {accept_count} outside the requested range "
+                f"[{min_accept},{max_accept}] — import rejected"
             )
 
     return {

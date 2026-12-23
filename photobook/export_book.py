@@ -723,14 +723,15 @@ def _write_cover(page_paths: Sequence[Path], page_count: int, output_dir: Path,
         raise ValueError(f"cover.pdf is {cover_mb}MB — exceeds Blurb's 90MB cover cap")
     return {
         "spine_in": SPINE_IN,
+        "spine_is_default": "spine_in" not in cover,
         "flap_in": FLAP_IN,
         "panel_in": PANEL_IN,
         "width_in": width_in,
         "height_in": height_in,
         "trim_w_in": TRIM_W,
         "cover_pdf_mb": cover_mb,
-        "note": "Blurb Large-Square dust-jacket template; spine 0.75in for 154 premium pages. "
-                "Re-run Blurb's spine calculator if page count changes.",
+        "note": "Blurb Large-Square dust-jacket template. The 0.75in default spine was taken for "
+                "154 premium pages; set meta.cover.spine_in from Blurb's calculator for your book.",
     }
 
 
@@ -780,15 +781,9 @@ def export_book(book_path: Path = BOOK_JSON, output_dir: Path = DEFAULT_OUTPUT,
             f"(book meta.page_in={page_in:g}). See docs/PRINT_RUNBOOK.md to adapt the "
             f"trim/bleed/spine/cover geometry to your shop and size."
         )
-    # Cheap conservative pre-gate: an explicit stored print_ready:False mock is
-    # refused before we touch the DB or the output dir.
-    if book.get("meta", {}).get("print_ready") is False:
-        raise ValueError(
-            "Book is not print-ready: it is flagged as a composition mock-up; "
-            "resolve all low-DPI cells before production export."
-        )
     # Authoritative DERIVED recompute (crop-aware, honoring per-cell
-    # dpi_override) — catches a stale/True flag hiding sub-240 cells. The gate is
+    # dpi_override). The stored meta.print_ready flag is never trusted: it goes
+    # stale in both directions, e.g. still False after the photos were upscaled. The gate is
     # zero non-overridden sub-240 cells across the WHOLE book, so a subset export
     # still cannot smuggle a low-DPI cell into a physical proof.
     gate_assets = _load_assets(_placed_ids(book), db_path)
@@ -801,11 +796,14 @@ def export_book(book_path: Path = BOOK_JSON, output_dir: Path = DEFAULT_OUTPUT,
             f"low_dpi_cells={low_dpi}"
         )
     # Resume-aware output handling: keep pages from a prior run of the SAME book
-    # revision (a marker file records it); any revision change forces a full reset
-    # so stale pages can never leak into the PDF.
+    # and photo files (a marker file records a fingerprint of both); any change
+    # forces a full reset so stale pages can never leak into the PDF. The revision
+    # number alone is not enough: two different books can share one.
     pages_dir, work_dir = output_dir / "pages", output_dir / "_work"
     marker = output_dir / "_book_revision.txt"
-    revision = str(book.get("meta", {}).get("book_revision", ""))
+    revision = hashlib.sha1(json.dumps(
+        [book, gate_assets, list(spread_indices) if spread_indices is not None else None],
+        sort_keys=True).encode()).hexdigest()
     if not (marker.is_file() and marker.read_text() == revision and pages_dir.is_dir()):
         _reset_output(output_dir)
         pages_dir.mkdir()

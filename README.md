@@ -49,7 +49,7 @@ This is the spine of the whole toolkit. Everything else is a detail hanging off 
 1. **Bring your own photos.** Point the toolkit at wherever your photos live. It copies them into a working staging area and records everything in a local manifest — it never touches your originals.
 2. **Sort & curate.** The pipeline repairs missing/wrong timestamps, groups near-duplicates (keeping one), flags junk (blurry, too dark, screenshots, documents), sorts everything into chronological chapters, and scores a shortlist so you're reviewing the best candidates first — not scrolling ten thousand images.
 3. **Lay out spreads in the editor.** A small local web editor lets you drag chosen photos into page cells, pick a layout, reorder, promote a standout to a full-page hero, and crop — with live warnings the instant a photo is too low-res for the size you've placed it at.
-4. **The pipeline processes + upscales.** When you export, the pipeline does the print-correctness work: computes bleed and gutter-safe zones, checks every placement against the DPI floor, optionally upscales the handful of photos that need it, and lays out the full-wrap cover with the correct spine width for your page count.
+4. **The pipeline processes + upscales.** When you export, the pipeline does the print-correctness work: computes bleed and gutter-safe zones, checks every placement against the DPI floor (a separate script upscales the handful of photos that need it), and lays out the full-wrap cover around the spine width you give it (from your print shop's calculator).
 5. **Produce the PDFs.** Out come two files: a **print-ready interior PDF** and a **full-wrap cover PDF**, sized to the print shop's exact spec.
 6. **Order ONE physical proof.** Before you commit to the finals, order a single low-cost proof. Some things — how white space actually feels, whether the color is right, whether a hero is as striking on paper as on screen — can only be settled by holding the book.
 7. **Order the finals.** With the proof in hand and any last tweaks made, order the real thing.
@@ -104,6 +104,8 @@ pip install -r requirements.txt
 playwright install chromium
 ```
 
+(Your own photos also need **exiftool**, a separate program that reads camera dates. The demo below runs without it; [QUICKSTART.md](QUICKSTART.md) has the install line.)
+
 (The chromium download is needed for the contact-sheet/proof render path and a fully green `doctor` — the demo below renders its PDFs without it, so you can defer this step.)
 
 ```bash
@@ -143,7 +145,7 @@ It lets you:
 - **undo / redo**;
 - **autosave** as you work.
 
-What the editor deliberately does **not** do: export, and any print-correctness. The **pipeline** owns the export and **all** print correctness — bleed, gutter-safe zones, DPI enforcement, spine width, cover wrap. The editor is where taste happens; the pipeline is where print math happens. Keeping that boundary sharp is what keeps both halves reliable. (The editor also never deletes a source photo — removing a photo from a page only returns it to the tray.)
+What the editor deliberately does **not** do: any print-correctness. Its Export button just runs the pipeline's `export_book`. The **pipeline** owns **all** print correctness — bleed, gutter-safe zones, DPI enforcement, spine width, cover wrap. The editor is where taste happens; the pipeline is where print math happens. Keeping that boundary sharp is what keeps both halves reliable. (The editor also never deletes a source photo — removing a photo from a page only returns it to the tray.)
 
 ---
 
@@ -182,6 +184,8 @@ Plus curation/sorting helpers you can reach for as needed: `erasort`, `eventsort
 ## Print size: one supported size, and how to change it
 
 The exporter targets **Blurb Large-Square, 12×12 in**, as its **one supported size**. This is deliberate: print correctness (bleed, spine width, safe zones, DPI thresholds) is exact math tied to a specific physical size, and supporting one size well beats supporting many sizes badly. The exporter includes a **loud guard** that stops you if the book geometry doesn't match the supported size — it will not silently ship a mis-sized book.
+
+The PDFs it writes are RGB, PDF 1.4. Blurb's site currently asks for PDF/X-3:2002 in CMYK, so check that before you order: see [docs/PRINT_RUNBOOK.md](docs/PRINT_RUNBOOK.md), section 6.
 
 This does **not** mean the toolkit is "size-agnostic" — it isn't, and it never claims to be. If you want to target a different shop or a different size, **[docs/PRINT_RUNBOOK.md](docs/PRINT_RUNBOOK.md)** teaches you the math to adapt it.
 

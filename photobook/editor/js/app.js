@@ -215,7 +215,7 @@ function renderPage(spread, side, xOffsetIn) {
     const band = el("div", "title-band");
     band.style.left = 0.18 * PX_DETAIL + "px";
     band.style.top = 0.14 * PX_DETAIL + "px";
-    // Cap the band to the reserved title strip (cells start at ~0.77in) so the
+    // Cap the band to the reserved title strip (cells start at ~1.25in) so the
     // header can never spill onto the top photos at the editor's page scale.
     band.style.maxHeight = 0.60 * PX_DETAIL + "px";
     const ch = el("span", "ch"); ch.textContent = "Chapter";
@@ -227,8 +227,9 @@ function renderPage(spread, side, xOffsetIn) {
   const geom = pageGeometry(S.book, page);
   const cells = page.cells || [];
   if (geom.length === 0) {
-    const hint = el("div", "empty-page-hint");
+    const hint = el("div", "empty-page-hint", { "data-side": side });
     hint.textContent = "Empty page — drop or click a photo here";
+    hint.addEventListener("click", () => onPageDropzoneClick(S.currentSpread, side));
     pageEl.appendChild(hint);
   }
   for (let i = 0; i < geom.length; i += 1) {
@@ -1255,7 +1256,9 @@ async function doExport() {
   if (status === 200) {
     $("export-title").textContent = "Export complete";
     $("export-msg").textContent =
-      `${data.page_count} pages at ${data.dpi} DPI. Output in export_book/.`;
+      `${data.page_count} pages at ${data.dpi} DPI. Output in export_book/.` +
+      (data.cover.spine_is_default ? ` The cover uses the default ${data.cover.spine_in} in spine: ` +
+        "set meta.cover.spine_in in book.json from your print shop's calculator before ordering." : "");
   } else if (status === 409) {
     const cells = data.low_dpi_cells || [];
     $("export-title").textContent = "Not print-ready";
@@ -1392,7 +1395,7 @@ function wirePointerDrag() {
     if (d.kind === "photo") {
       const at = document.elementFromPoint(e.clientX, e.clientY);
       const cell = at?.closest?.(".cell");
-      const dz = at?.closest?.(".page-dropzone");
+      const dz = at?.closest?.(".page-dropzone, .empty-page-hint");
       const edge = at?.closest?.(".edge-dropzone:not(.disabled)");
       const thumb = at?.closest?.(".spread-thumb");
       if (cell) {

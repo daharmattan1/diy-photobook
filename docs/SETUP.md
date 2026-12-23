@@ -45,7 +45,10 @@ pip install -r requirements.txt
 # 2. Chromium for the browser render path (contact sheets + proof PDF)
 playwright install chromium
 
-# 3. Verify the environment end-to-end
+# 3. exiftool, which pip does not install (see below for other platforms)
+winget install OliverBetz.ExifTool      # Windows; then open a new terminal
+
+# 4. Verify the environment end-to-end
 python -m photobook doctor
 ```
 
@@ -84,7 +87,9 @@ From `requirements.txt`:
 
 `exiftool` is a standalone executable, not a Python package, so
 `pip install -r requirements.txt` does **not** install it. Install it separately
-and confirm it runs:
+(Windows: `winget install OliverBetz.ExifTool`; macOS: `brew install exiftool`;
+Debian/Ubuntu: `sudo apt install libimage-exiftool-perl`; or from
+[exiftool.org](https://exiftool.org)) and confirm it runs:
 
 ```bash
 exiftool -ver

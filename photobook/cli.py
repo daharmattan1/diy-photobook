@@ -66,7 +66,7 @@ def ingest(src: str, source_name: str, batch: str) -> None:
     """Copy originals + derivatives into staging and write manifest rows."""
     from pathlib import Path
 
-    from . import funnel
+    from . import db, funnel
     from . import ingest as ingest_mod
 
     src_path = Path(src)
@@ -76,6 +76,9 @@ def ingest(src: str, source_name: str, batch: str) -> None:
 
     click.echo(f"[photobook] ingesting {src_path} as source '{source_name}'"
                + (f" [batch={batch}]" if batch else "") + " ...")
+    db.init_db()
+    if ingest_mod.clear_demo():
+        click.echo("[photobook] cleared the demo photos and demo book (rerun scripts/make_demo.py to get them back).")
     stats = ingest_mod.ingest_dir(src_path, source_name, batch=batch)
     click.echo(stats.summary_line())
     funnel.append(f"[ingest]  {stats.summary_line()}")
@@ -98,9 +101,6 @@ def daterepair() -> None:
     click.echo(f"    by source      : {summary['by_source']}")
     click.echo(f"    by confidence  : {summary['by_confidence']}")
     click.echo(f"    low-confidence : {summary['low_confidence_count']}")
-    click.echo(f"    exiftool used  : {summary['exiftool_used']}")
-    if not summary["exiftool_used"]:
-        click.echo("    [warn] exiftool not resolved - EXIF dates skipped, fell back to sidecar/filename/mtime", err=True)
 
 
 # ---------------------------------------------------------------- Phase 5 ----
@@ -202,9 +202,11 @@ def review(all_keepers: bool, batch: str, batch_all: bool) -> None:
 @click.option("--import", "import_path", required=True,
               help="Path to a downloaded decisions.json, or a directory of them.")
 @click.option("--no-bound", is_flag=True, default=False,
-              help="Skip the [150,250] accepted-count guardrail (for small/test sets).")
-@click.option("--min-accept", default=150, show_default=True)
-@click.option("--max-accept", default=250, show_default=True)
+              help="Ignore --min-accept / --max-accept.")
+@click.option("--min-accept", type=int, default=None,
+              help="Reject the import if fewer photos than this end up accepted.")
+@click.option("--max-accept", type=int, default=None,
+              help="Reject the import if more photos than this end up accepted.")
 def decisions(import_path: str, no_bound: bool, min_accept: int, max_accept: int) -> None:
     """Import the owner's downloaded decisions.json into the manifest."""
     from pathlib import Path
@@ -254,7 +256,14 @@ def export_book_cmd(book_path: str, output_dir: str, spreads: tuple[int, ...]) -
     click.echo(f"    derivative flags  : {len(summary['derivative_fallback_assets'])}")
     click.echo(f"    placements <300   : {len(summary['dpi_flags'])}")
     click.echo(f"    placements <240   : {len(summary['below_240_dpi'])}")
+    click.echo(f"    cover spine       : {summary['cover']['spine_in']:g} in")
     click.echo(f"    output            : {output_dir}")
+    if summary["cover"]["spine_is_default"]:
+        click.echo(
+            f"    [warn] the cover uses the default 0.75 in spine, which was taken for 154 premium "
+            f"pages; this book has {summary['page_count']}. Get the width for your page count and "
+            "paper from your print shop's calculator and set meta.cover.spine_in in book.json "
+            "before ordering.", err=True)
     if summary["derivative_fallback_assets"]:
         click.echo("    [warn] derivative fallbacks are listed in resolution_report.json", err=True)
     if summary["below_240_dpi"]:

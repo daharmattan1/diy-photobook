@@ -38,12 +38,14 @@ def _exif_datetimes_batch(exe: str, files: list[Path]) -> dict[str, Optional[str
     """Read DateTimeOriginal (fallback CreateDate) for many files at once.
 
     Returns {abs_path: iso_or_None}. exiftool -j returns a JSON array; -d
-    normalizes the date format so we can parse it uniformly.
+    normalizes the date format so we can parse it uniformly. Do NOT add -n: it
+    turns off print conversion, and -d with it, so dates come back as
+    "2023:01:05 10:00:00", which no later stage can parse.
     """
     if not files:
         return {}
     cmd = [
-        exe, "-j", "-n",
+        exe, "-j",
         "-d", "%Y-%m-%dT%H:%M:%S",
         "-DateTimeOriginal", "-CreateDate", "-SourceFile",
         *[str(f) for f in files],
@@ -109,6 +111,9 @@ def _mtime_iso(path: Path) -> Optional[str]:
 def repair(db_path: Optional[Path] = None, exiftool_batch: int = 200) -> dict:
     """Resolve best_datetime for every asset. Returns a summary dict."""
     exe = paths.resolve_exiftool()
+    if not exe:
+        raise SystemExit(f"[photobook] daterepair needs exiftool to read camera dates.\n"
+                         f"  {paths.EXIFTOOL_HELP}")
     patterns = _load_filename_patterns()
 
     with db.session(db_path) as conn:
@@ -119,10 +124,9 @@ def repair(db_path: Optional[Path] = None, exiftool_batch: int = 200) -> dict:
 
         # Batch EXIF read against the STAGED ORIGINALS (read-only).
         exif_map: dict[str, Optional[str]] = {}
-        if exe:
-            staged = [Path(r["staged_original_path"]) for r in rows if r["staged_original_path"]]
-            for i in range(0, len(staged), exiftool_batch):
-                exif_map.update(_exif_datetimes_batch(exe, staged[i : i + exiftool_batch]))
+        staged = [Path(r["staged_original_path"]) for r in rows if r["staged_original_path"]]
+        for i in range(0, len(staged), exiftool_batch):
+            exif_map.update(_exif_datetimes_batch(exe, staged[i : i + exiftool_batch]))
 
         source_counter: Counter[str] = Counter()
         conf_counter: Counter[str] = Counter()
@@ -170,7 +174,6 @@ def repair(db_path: Optional[Path] = None, exiftool_batch: int = 200) -> dict:
         "by_source": dict(source_counter),
         "by_confidence": dict(conf_counter),
         "low_confidence_count": len(low_conf),
-        "exiftool_used": bool(exe),
     }
 
 

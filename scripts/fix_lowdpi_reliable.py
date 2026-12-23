@@ -4,17 +4,20 @@ source is below target DPI, upscale the ACTUAL render file in place using the
 largest clean available source (a prior clean ESRGAN derivative if bigger, else
 Lanczos from the best source). These images are resolution-limited already, so
 Lanczos is equivalent quality and 100% reliable."""
-import json, tempfile
+import json, sys, tempfile
 from pathlib import Path
-from PIL import Image, ImageStat
+from PIL import Image, ImageOps, ImageStat
 Image.MAX_IMAGE_PIXELS = None
 try:
     import pillow_heif; pillow_heif.register_heif_opener()
 except Exception:
     pass
-import photobook.export_book as eb
 
 ROOT = Path(__file__).resolve().parents[1]   # repo root (scripts/ is one level down)
+sys.path.insert(0, str(ROOT))
+import photobook.export_book as eb  # noqa: E402  (after sys.path insert)
+from photobook import db  # noqa: E402
+
 TARGET = 300
 ACT_BELOW = 258          # act on render sources below this real DPI
 try:
@@ -31,7 +34,8 @@ wd = Path(tempfile.mkdtemp())
 def clean_open(p):
     """Return (Image, long_side) if openable and not black/garbage, else None."""
     try:
-        im = Image.open(p).convert("RGB")
+        # Turn phone photos upright first: the re-saved file carries no rotation flag.
+        im = ImageOps.exif_transpose(Image.open(p)).convert("RGB")
         st = ImageStat.Stat(im)
         if st.mean[0] < 14:            # near-black => corrupt
             return None
@@ -93,10 +97,19 @@ for rp, need_long in sorted(need.items(), key=lambda kv: -kv[1]):
         sc = 6200 / max(img.size)
         img = img.resize((round(img.width * sc), round(img.height * sc)), Image.Resampling.LANCZOS)
     # save over the render file the exporter reads
+    icc = img.info.get("icc_profile")
     if rp.suffix.lower() in (".jpg", ".jpeg"):
-        img.save(rp, "JPEG", quality=93)
+        img.save(rp, "JPEG", quality=93, icc_profile=icc)
     else:
-        img.convert("RGB").save(rp, "JPEG")
+        img.convert("RGB").save(rp, "JPEG", icc_profile=icc)
+    # Record the new size, or the export gate keeps measuring the old one. The tag
+    # tells the exporter this file no longer matches its original checksum.
+    with db.session() as conn:
+        conn.execute(
+            "UPDATE assets SET w=?, h=?, tags=CASE WHEN COALESCE(tags,'') LIKE '%upscaled%' "
+            "THEN tags ELSE TRIM(COALESCE(tags,'') || ',upscaled', ',') END WHERE asset_id=?",
+            (img.width, img.height, aid),
+        )
     tag = "ESRGAN-deriv" if srcpath != rp else "lanczos-self"
     print(f"  {rp.name[:30]:30s} <- {srcpath.name[:20]:20s} [{tag}] -> {img.size[0]}x{img.size[1]}", flush=True)
     fixed += 1

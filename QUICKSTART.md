@@ -23,6 +23,19 @@ playwright install chromium
 (Chromium powers the contact-sheet/proof render path and the `doctor` check below.
 The demo itself renders its PDFs without it, so you can defer this download.)
 
+Install **exiftool** too. It is a separate program, not a pip package, and it reads
+the camera dates from your photos:
+
+```bash
+winget install OliverBetz.ExifTool            # Windows
+# brew install exiftool                       # macOS
+# sudo apt install libimage-exiftool-perl     # Debian / Ubuntu
+```
+
+Open a new terminal afterwards so it is found. (Installed it somewhere unusual? Set
+`PHOTOBOOK_EXIFTOOL` to its full path.) The demo runs without it; `doctor` and
+`daterepair` do not.
+
 ### 2. Check your environment
 
 ```bash
@@ -38,6 +51,9 @@ python scripts/make_demo.py
 ```
 
 This generates a handful of synthetic photos, a demo `manifest.db`, and a demo `book.json` — a complete, fully-local book with nothing to download and no real photos involved. Everything it writes is regenerable.
+
+Run the demo **before** you bring in your own photos: it writes a fresh `manifest.db`
+and `book.json` every time, replacing any that are there.
 
 ### 4. Open the editor
 
@@ -88,12 +104,15 @@ python -m photobook ingest --src /path/to/your/photos --source-name my-library
 ```
 
 Copies your photos into staging and records them in the manifest. **Your originals are never modified.**
+If you ran the demo, this first clears its photos and book out of the way.
 
 ### 2. Repair timestamps
 
 ```bash
 python -m photobook daterepair
 ```
+
+Needs exiftool (Part 1, step 1). Without it this step stops and tells you how to install it.
 
 ### 3. De-duplicate
 
@@ -147,6 +166,8 @@ Nothing is deleted — rejects are just flags, and every photo stays reachable i
 python -m photobook editor
 ```
 
+The first time, there is no book yet, so the editor starts you on one empty spread; **+ Spread** adds more.
+
 Browse to **http://127.0.0.1:8765/** and build your spreads: filter the tray by date, era, event, or tags; drag photos into cells; pick layouts; promote heroes; crop. Autosave keeps your work.
 
 ### 9. Export
@@ -155,7 +176,15 @@ Browse to **http://127.0.0.1:8765/** and build your spreads: filter the tray by 
 python -m photobook export_book
 ```
 
-Out come `export_book/book.pdf` and `export_book/cover.pdf`, sized to the print shop's exact spec.
+Out come `export_book/book.pdf` and `export_book/cover.pdf`.
+
+Set the cover before you order. In `book.json`, under `meta`:
+
+```json
+"cover": { "title": "Our Book", "dates": "2016 – 2024", "spine_in": 0.75 }
+```
+
+`spine_in` is the spine width in inches **for your page count and paper**, from your print shop's calculator. Leave it out and the export uses 0.75 in, the width for one specific 154-page book, and warns you.
 
 ---
 

@@ -34,7 +34,7 @@ from typing import Any
 PAGE_IN = 12.0
 M = 0.12          # outer margin (inches)
 G = 0.05          # gutter between cells (inches)
-TITLE_H = 0.65    # reserved chapter-title band height (inches)
+TITLE_H = 1.25    # reserved chapter-title band height (inches); the exporter's title ends at ~1.2
 DPI_MIN = 300     # ideal print DPI
 DPI_OK = 240      # hard print floor
 OFF_WHITE = "#F6F6F3"
@@ -247,6 +247,19 @@ def migrate_book(book: dict) -> dict:
                 continue
             page["cells"] = [normalize_cell(cell) for cell in page.get("cells", [])]
     return book
+
+
+def blank_book() -> dict:
+    """A book with one empty spread: where the editor starts when there is no
+    book.json yet."""
+    page = {"cells": [], "fits": [], "title": None}
+    return migrate_book({
+        "meta": {"page_in": PAGE_IN, "bleed_in": 0.125, "bg": OFF_WHITE},
+        "templates": {"blank_L": {"cells": []}, "blank_R": {"cells": []}},
+        "spreads": [{"kind": "content", "chapter": None,
+                     "left": {**page, "template": "blank_L"},
+                     "right": {**page, "template": "blank_R"}}],
+    })
 
 
 def migrate_book_file(path: Path) -> dict:
